@@ -1025,10 +1025,16 @@
       "use strict";
 
       /* =========================================================================
-         1. OPTIONAL FIREBASE CONFIG FOR SELF-HOSTING ON GITHUB PAGES
-         Paste your Firebase Web App config object below when self-hosting.
+         1. FIREBASE CONFIG (Project: FRCS ISCP training tracker)
          ========================================================================= */
-      const USER_FIREBASE_CONFIG = null;
+      const USER_FIREBASE_CONFIG = {
+        apiKey: "AIzaSyA-BU0DXvsPwYHcpKfe5cTHwAtzecMzeEk",
+        authDomain: "frcs-iscp-training-tracker.firebaseapp.com",
+        projectId: "frcs-iscp-training-tracker",
+        storageBucket: "frcs-iscp-training-tracker.firebasestorage.app",
+        messagingSenderId: "449086825544",
+        appId: "1:449086825544:web:ed1ecc902b7e5a1385247d"
+      };
 
       /* =========================================================================
          2. OFFICIAL ISCP GENERAL SURGERY CURRICULUM VERSION 3 (OCTOBER 2026)
@@ -2904,7 +2910,6 @@
       async function initNonBlockingFirebase() {
         try {
           let fbConfig = USER_FIREBASE_CONFIG;
-          const appId = typeof __app_id !== "undefined" ? __app_id : "frcs-iscp-v3-app";
 
           if (!fbConfig && typeof __firebase_config !== "undefined" && __firebase_config) {
             fbConfig = JSON.parse(__firebase_config);
@@ -2922,7 +2927,7 @@
           const db = fsMod.getFirestore(fbApp);
 
           function userDocRef(uid) {
-            return fsMod.doc(db, "artifacts", appId, "users", uid, "portfolio", "trackerState");
+            return fsMod.doc(db, "users", uid, "iscp_v3_tracker", "portfolio");
           }
 
           cloud.enabled = true;
@@ -2934,7 +2939,15 @@
                 await authMod.createUserWithEmailAndPassword(auth, email, pass);
               } else if (mode === "google") {
                 const provider = new authMod.GoogleAuthProvider();
-                await authMod.signInWithPopup(auth, provider);
+                try {
+                  await authMod.signInWithPopup(auth, provider);
+                } catch (popupErr) {
+                  if (popupErr && (popupErr.code === "auth/popup-blocked" || popupErr.code === "auth/operation-not-supported-in-this-environment")) {
+                    await authMod.signInWithRedirect(auth, provider);
+                  } else {
+                    throw popupErr;
+                  }
+                }
               }
             },
             saveToFirestore: async function (dataObj) {

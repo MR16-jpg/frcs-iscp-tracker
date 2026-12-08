@@ -68,6 +68,20 @@
       margin: 0 auto;
     }
 
+    #app-shell:not(.hidden) {
+      display: block !important;
+      min-height: 100vh;
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
+
+    #pathway-modal:not(.hidden) {
+      display: block !important;
+      min-height: 100vh;
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
+
     .entry-wrap {
       padding: 20px 14px 64px;
     }
@@ -1487,6 +1501,7 @@
       let hasExistingLocalData = loaded.exists;
       let pendingConfirmCallback = null;
       let toastTimer = null;
+      window.__appEntered = false;
 
       const cloud = {
         enabled: false,
@@ -1773,21 +1788,31 @@
       /* =========================================================================
          5. SCREEN & NAVIGATION MANAGEMENT
          ========================================================================= */
-      function showView(viewName) {
+      function showView(viewName, forceResetLock) {
+        if (forceResetLock === true) {
+          window.__appEntered = false;
+        }
+        if (viewName === "auth" && window.__appEntered) {
+          viewName = state.hasChosenPathway ? "app" : "pathway";
+        }
+
         const authEl = document.getElementById("auth-screen");
         const pathEl = document.getElementById("pathway-modal");
         const appEl = document.getElementById("app-shell");
 
         if (authEl) {
           authEl.classList.add("hidden");
+          authEl.hidden = true;
           authEl.style.display = "none";
         }
         if (pathEl) {
           pathEl.classList.add("hidden");
+          pathEl.hidden = true;
           pathEl.style.display = "none";
         }
         if (appEl) {
           appEl.classList.add("hidden");
+          appEl.hidden = true;
           appEl.style.display = "none";
         }
 
@@ -1795,19 +1820,30 @@
           if (authEl) {
             updateAuthEntryButtons();
             authEl.classList.remove("hidden");
+            authEl.hidden = false;
             authEl.style.display = "block";
+            authEl.style.opacity = "1";
+            authEl.style.visibility = "visible";
           }
         } else if (viewName === "pathway") {
+          window.__appEntered = true;
           if (pathEl) {
             renderPathwayModal();
             pathEl.classList.remove("hidden");
+            pathEl.hidden = false;
             pathEl.style.display = "block";
+            pathEl.style.opacity = "1";
+            pathEl.style.visibility = "visible";
           }
         } else {
+          window.__appEntered = true;
           if (appEl) {
             renderApp();
             appEl.classList.remove("hidden");
+            appEl.hidden = false;
             appEl.style.display = "block";
+            appEl.style.opacity = "1";
+            appEl.style.visibility = "visible";
           }
         }
 
@@ -1831,6 +1867,7 @@
       }
 
       function enterLocalMode() {
+        window.__appEntered = true;
         state.localMode = true;
         saveLocalOnly();
         updateSyncIndicator("Local Mode", "neutral");
@@ -1842,6 +1879,7 @@
       }
 
       function enterApp(user) {
+        window.__appEntered = true;
         cloud.user = user || null;
         if (user && user.email && !state.profile.name) {
           const emailPrefix = user.email.split("@")[0].replace(/[._-]+/g, " ").trim();
@@ -1962,12 +2000,20 @@
         hasExistingLocalData = false;
         updateSyncIndicator("Local Mode", "neutral");
         showToast("All account and local data permanently deleted.");
-        showView("auth");
+        showView("auth", true);
       }
 
       /* =========================================================================
          9. CENTRALIZED EVENT DELEGATION
          ========================================================================= */
+      document.addEventListener("submit", function (e) {
+        if (e.target && e.target.id === "auth-form") {
+          e.preventDefault();
+          e.stopPropagation();
+          handleCloudAuth("signin");
+        }
+      });
+
       document.addEventListener("click", function (e) {
         const actionEl = e.target.closest("[data-action]");
         if (!actionEl) return;
@@ -1977,7 +2023,7 @@
         if (action === "continue-local") {
           enterLocalMode();
         } else if (action === "open-auth-screen") {
-          showView("auth");
+          showView("auth", true);
         } else if (action === "open-pathway-modal") {
           showView("pathway");
         } else if (action === "close-pathway-modal") {
@@ -2115,10 +2161,12 @@
           if (cloud.api) {
             cloud.api.signOutUser().then(function () {
               showToast("Signed out.");
-              showView("auth");
+              showView("auth", true);
+            }).catch(function () {
+              showView("auth", true);
             });
           } else {
-            showView("auth");
+            showView("auth", true);
           }
         }
       });
@@ -2390,7 +2438,7 @@
                         showView("pathway");
                       } else {
                         const appEl = document.getElementById("app-shell");
-                        if (appEl && appEl.classList.contains("hidden")) {
+                        if (appEl && (appEl.classList.contains("hidden") || appEl.style.display === "none")) {
                           showView("app");
                         } else {
                           const headerLabel = document.getElementById("header-pathway-label");
@@ -2487,8 +2535,12 @@
               updateSyncIndicator("Local Mode", "neutral");
               return;
             }
-            enterApp(user);
-            startCloudSync(user);
+            if (!window.__appEntered || !cloud.user || cloud.user.uid !== user.uid) {
+              enterApp(user);
+            }
+            if (!cloud.unsubscribe) {
+              startCloudSync(user);
+            }
           });
         } catch (err) {
           updateSyncIndicator("Local Mode", "neutral");
@@ -2501,7 +2553,7 @@
       try {
         if (state.localMode && state.hasChosenPathway) {
           showView("app");
-        } else {
+        } else if (!window.__appEntered) {
           showView("auth");
         }
       } catch (bootErr) {

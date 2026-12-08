@@ -880,10 +880,10 @@
               <input class="input" type="password" id="auth-password" placeholder="Min. 6 characters" autocomplete="current-password" />
             </div>
             <div class="grid-2">
-              <button type="button" class="btn btn-secondary" data-action="auth-signin">Sign In</button>
-              <button type="button" class="btn btn-soft" data-action="auth-signup">Create Account</button>
+              <button type="button" id="auth-signin-btn" class="btn btn-secondary" data-action="auth-signin">Sign In</button>
+              <button type="button" id="auth-signup-btn" class="btn btn-soft" data-action="auth-signup">Create Account</button>
             </div>
-            <button type="button" class="btn btn-secondary btn-block" data-action="auth-google">
+            <button type="button" id="auth-google-btn" class="btn btn-secondary btn-block" data-action="auth-google">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
               Sign in with Google
             </button>
@@ -1778,24 +1778,36 @@
         const pathEl = document.getElementById("pathway-modal");
         const appEl = document.getElementById("app-shell");
 
-        if (authEl) authEl.classList.add("hidden");
-        if (pathEl) pathEl.classList.add("hidden");
-        if (appEl) appEl.classList.add("hidden");
+        if (authEl) {
+          authEl.classList.add("hidden");
+          authEl.style.display = "none";
+        }
+        if (pathEl) {
+          pathEl.classList.add("hidden");
+          pathEl.style.display = "none";
+        }
+        if (appEl) {
+          appEl.classList.add("hidden");
+          appEl.style.display = "none";
+        }
 
         if (viewName === "auth") {
           if (authEl) {
             updateAuthEntryButtons();
             authEl.classList.remove("hidden");
+            authEl.style.display = "block";
           }
         } else if (viewName === "pathway") {
           if (pathEl) {
             renderPathwayModal();
             pathEl.classList.remove("hidden");
+            pathEl.style.display = "block";
           }
         } else {
           if (appEl) {
             renderApp();
             appEl.classList.remove("hidden");
+            appEl.style.display = "block";
           }
         }
 
@@ -1829,684 +1841,24 @@
         }
       }
 
-      function switchTab(tabName) {
-        state.activeTab = tabName;
-        saveLocalOnly(); // Never trigger cloud write when switching tabs
-
-        const panels = document.querySelectorAll(".tab-panel");
-        panels.forEach(function (el) { el.classList.add("hidden"); });
-
-        const targetPanel = document.getElementById("tab-" + tabName);
-        if (targetPanel) targetPanel.classList.remove("hidden");
-
-        const navItems = document.querySelectorAll(".nav-item");
-        navItems.forEach(function (btn) {
-          btn.classList.toggle("active", btn.getAttribute("data-tab") === tabName);
-        });
-
-        const headerProfileBtn = document.getElementById("header-profile-btn");
-        if (headerProfileBtn) {
-          headerProfileBtn.classList.toggle("active", tabName === "profile");
-        }
-
-        renderActiveTab();
-        try {
-          window.scrollTo(0, 0);
-        } catch (e) {}
-      }
-
-      /* =========================================================================
-         6. RENDERING FUNCTIONS
-         ========================================================================= */
-      function renderPathwayModal() {
-        const closeBtn = document.getElementById("pathway-close-btn");
-        if (closeBtn) {
-          closeBtn.classList.toggle("hidden", !state.hasChosenPathway);
-        }
-
-        const listEl = document.getElementById("pathway-list");
-        if (!listEl) return;
-
-        listEl.innerHTML = PATHWAYS.map(function (pw, idx) {
-          const isSelected = pw.id === state.pathwayId;
-          return (
-            '<button type="button" class="pathway-card ' + (isSelected ? 'selected' : '') + '" data-action="select-pathway" data-pathway-id="' + pw.id + '">' +
-              '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">' +
-                '<span class="badge ' + (pw.hasEGS ? 'badge-teal' : 'badge-indigo') + '">' + (pw.hasEGS ? 'EGS + Special Interest' : 'Non-EGS Special Interest') + '</span>' +
-                (isSelected ? '<span class="badge badge-emerald">Selected</span>' : '<span style="font-size:11.5px; font-weight:700; color:var(--text-soft);">#' + (idx + 1) + '</span>') +
-              '</div>' +
-              '<div style="font-size:15px; font-weight:800; color:var(--text);">' + escapeHtml(pw.name) + '</div>' +
-              '<div style="font-size:12.5px; color:var(--text-muted);">' + escapeHtml(pw.summary) + '</div>' +
-            '</button>'
-          );
-        }).join("");
-      }
-
-      function renderApp() {
-        const pathway = getActivePathway();
-        const headerLabel = document.getElementById("header-pathway-label");
-        if (headerLabel) headerLabel.textContent = pathway.name;
-        switchTab(state.activeTab || "overview");
-      }
-
-      function renderActiveTab() {
-        const tab = state.activeTab || "overview";
-        if (tab === "overview") renderOverview();
-        else if (tab === "logbook") renderLogbook();
-        else if (tab === "pbas") renderPBAs();
-        else if (tab === "critical") renderCriticalConditions();
-        else if (tab === "profile") renderProfile();
-      }
-
-      function renderOverview() {
-        const container = document.getElementById("tab-overview");
-        if (!container) return;
-        const m = computeMetrics();
-        const traineeName = state.profile.name ? escapeHtml(state.profile.name) : "Surgical Trainee";
-        const subMeta = [state.profile.grade || "ST3", state.profile.hospital, state.profile.deanery].filter(Boolean).join(" • ");
-
-        container.innerHTML =
-          '<div class="card" style="background: linear-gradient(135deg, #0f766e 0%, #115e59 100%); color:#ffffff; border:none;">' +
-            '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">' +
-              '<div>' +
-                '<div style="font-size:12px; font-weight:700; opacity:0.88;">' + escapeHtml(subMeta) + '</div>' +
-                '<h2 style="font-size:19px; font-weight:800; margin:2px 0 0;">' + traineeName + '</h2>' +
-              '</div>' +
-              '<button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18); color:#ffffff; border-color:rgba(255,255,255,0.35);" data-action="open-pathway-modal">Switch Pathway</button>' +
-            '</div>' +
-            '<div style="font-size:12.5px; opacity:0.95; background:rgba(0,0,0,0.16); padding:8px 10px; border-radius:10px;">' +
-              '<strong>Pathway:</strong> ' + escapeHtml(m.pathway.name) +
-            '</div>' +
-          '</div>' +
-
-          '<div class="grid-2 stack-xs">' +
-            renderKpiCard("Phase 2 Logbook", m.p2Done + " / " + m.p2Total, m.p2Pct, "", "5 core procedures (ST3–ST6)", "logbook", "p2") +
-            renderKpiCard("Phase 3 Logbook", m.p3Done + " / " + m.p3Total, m.p3Pct, "indigo", "Cumulative P2 + P3 targets", "logbook", "p3") +
-            renderKpiCard("Index PBAs at Target", m.allPbaDone + " / " + m.allPbaTotal, m.allPbaPct, "", "P2 (" + m.p2PbaDone + "/" + m.p2PbaTotal + ") + P3 (" + m.p3PbaDone + "/" + m.p3PbaTotal + ")", "pbas", "all") +
-            renderKpiCard("Critical Conditions", m.ccDone + " / 17", m.ccPct, "emerald", "Appendix 3 Level 4 CBD/CEX", "critical", null) +
-            renderKpiCard("Special Interest WBAs", m.siWbasDone + " / 10", m.siWbasPct, "amber", "Satisfactory CBDs/CEXs in area", "critical", null) +
-            renderKpiCard("CCT & CiP Readiness", m.cctDone + " / 8", m.cctPct, "emerald", "Section 3.4 & 5.4 checklist", "profile", null) +
-          '</div>' +
-
-          '<div class="card">' +
-            '<div class="card-header">' +
-              '<div>' +
-                '<h3 class="card-title">ARCP &amp; AES Sign-Off Summary</h3>' +
-                '<p class="card-subtitle">Generate an A4 report with cumulative logbook, 3-assessor PBAs, and CCT checklist.</p>' +
-              '</div>' +
-            '</div>' +
-            '<div style="display:flex; flex-wrap:wrap; gap:8px;">' +
-              '<button type="button" class="btn btn-primary btn-sm" data-action="pdf-share">Share / Print Sign-Off PDF</button>' +
-              '<button type="button" class="btn btn-soft btn-sm" data-action="switch-tab" data-tab="profile">Open Profile &amp; Checklist</button>' +
-            '</div>' +
-          '</div>';
-      }
-
-      function renderKpiCard(title, valueText, pct, colorClass, subtitle, targetTab, filterVal) {
-        const navAttrs = filterVal
-          ? 'data-action="jump-filtered" data-tab="' + targetTab + '" data-filter="' + filterVal + '"'
-          : 'data-action="switch-tab" data-tab="' + targetTab + '"';
-        return (
-          '<div class="card" style="cursor:pointer;" ' + navAttrs + '>' +
-            '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">' +
-              '<span style="font-size:12.5px; font-weight:800; color:var(--text-muted);">' + title + '</span>' +
-              '<span class="badge badge-slate">' + pct + '%</span>' +
-            '</div>' +
-            '<div style="font-size:21px; font-weight:800; color:var(--text); margin-bottom:8px;">' + valueText + '</div>' +
-            '<div class="progress-track" style="margin-bottom:6px;">' +
-              '<div class="progress-fill ' + colorClass + '" style="width:' + pct + '%;"></div>' +
-            '</div>' +
-            '<div style="font-size:11.5px; color:var(--text-soft);">' + subtitle + '</div>' +
-          '</div>'
-        );
-      }
-
-      function renderLogbook() {
-        const filter = state.logFilter || "all";
-        const segBtns = document.querySelectorAll('#tab-logbook .seg-btn');
-        segBtns.forEach(function (btn) {
-          btn.classList.toggle("active", btn.getAttribute("data-filter") === filter);
-        });
-
-        const container = document.getElementById("logbook-content");
-        if (!container) return;
-        const pathway = getActivePathway();
-        let html = "";
-
-        if (filter === "all" || filter === "p2") {
-          html += '<div class="section-label">Phase 2 Indicative Numbers (All Trainees • End of Phase 2)</div>';
-          PHASE2_LOGBOOK.forEach(function (item) {
-            const count = getPhase2Count(item.key);
-            const pct = Math.min(100, Math.round((count / item.target) * 100));
-            const done = count >= item.target;
-            html +=
-              '<div class="card">' +
-                '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">' +
-                  '<div>' +
-                    '<div style="font-size:15px; font-weight:800;">' + escapeHtml(item.label) + '</div>' +
-                    '<div style="font-size:12px; color:var(--text-soft);">' + escapeHtml(item.notes) + '</div>' +
-                  '</div>' +
-                  '<span class="badge ' + (done ? 'badge-emerald' : 'badge-teal') + '">' + count + ' / ' + item.target + '</span>' +
-                '</div>' +
-                '<div class="progress-track" style="margin-bottom:10px;">' +
-                  '<div class="progress-fill ' + (done ? 'emerald' : '') + '" style="width:' + pct + '%;"></div>' +
-                '</div>' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
-                  '<span style="font-size:12px; font-weight:700; color:var(--text-muted);">Phase 2 Cases:</span>' +
-                  '<div class="stepper">' +
-                    '<button type="button" class="step-btn" data-action="step-p2" data-key="' + item.key + '" data-delta="-1" aria-label="Decrease">−</button>' +
-                    '<input type="number" min="0" class="step-input" data-input-type="p2" data-key="' + item.key + '" value="' + count + '" aria-label="' + escapeHtml(item.label) + ' count" />' +
-                    '<button type="button" class="step-btn plus" data-action="step-p2" data-key="' + item.key + '" data-delta="1" aria-label="Increase">+</button>' +
-                  '</div>' +
-                '</div>' +
-              '</div>';
-          });
-        }
-
-        if (filter === "all" || filter === "p3") {
-          html += '<div class="section-label">' + escapeHtml(pathway.modulesLabel) + '</div>';
-          const p3Items = getPhase3LogbookItems(pathway);
-
-          p3Items.forEach(function (item) {
-            const extra = getPhase3ExtraCount(item.key);
-            const p2Carry = item.sharedWithP2 ? getPhase2Count(item.key) : 0;
-            const totalEffective = p2Carry + extra;
-
-            if (item.competencyOnly) {
-              html +=
-                '<div class="card">' +
-                  '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">' +
-                    '<div>' +
-                      '<div style="font-size:15px; font-weight:800;">' + escapeHtml(item.label) + '</div>' +
-                      '<div style="font-size:12px; color:var(--text-soft);">' + escapeHtml(item.notes) + '</div>' +
-                    '</div>' +
-                    '<span class="badge badge-amber">Competency (**)</span>' +
-                  '</div>' +
-                  '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
-                    '<span style="font-size:12px; font-weight:700; color:var(--text-muted);">Logged Cases:</span>' +
-                    '<div class="stepper">' +
-                      '<button type="button" class="step-btn" data-action="step-p3" data-key="' + item.key + '" data-delta="-1" aria-label="Decrease">−</button>' +
-                      '<input type="number" min="0" class="step-input" data-input-type="p3" data-key="' + item.key + '" value="' + extra + '" aria-label="' + escapeHtml(item.label) + ' count" />' +
-                      '<button type="button" class="step-btn plus" data-action="step-p3" data-key="' + item.key + '" data-delta="1" aria-label="Increase">+</button>' +
-                    '</div>' +
-                  '</div>' +
-                '</div>';
-            } else {
-              const pct = Math.min(100, Math.round((totalEffective / item.target) * 100));
-              const done = totalEffective >= item.target;
-              html +=
-                '<div class="card">' +
-                  '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">' +
-                    '<div>' +
-                      '<div style="font-size:15px; font-weight:800;">' + escapeHtml(item.label) + '</div>' +
-                      '<div style="font-size:12px; color:var(--text-soft);">' + escapeHtml(item.notes) + '</div>' +
-                    '</div>' +
-                    '<span class="badge ' + (done ? 'badge-emerald' : 'badge-indigo') + '">' + totalEffective + ' / ' + item.target + '</span>' +
-                  '</div>' +
-                  '<div class="progress-track" style="margin-bottom:8px;">' +
-                    '<div class="progress-fill ' + (done ? 'emerald' : 'indigo') + '" style="width:' + pct + '%;"></div>' +
-                  '</div>' +
-                  (item.sharedWithP2
-                    ? '<div class="cum-box"><span>Cumulative: <strong>' + totalEffective + ' / ' + item.target + '</strong></span><span>(' + p2Carry + ' from Phase 2 + ' + extra + ' in Phase 3)</span></div>'
-                    : '') +
-                  '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px;">' +
-                    '<span style="font-size:12px; font-weight:700; color:var(--text-muted);">' + (item.sharedWithP2 ? 'Phase 3 added:' : 'Phase 3 Cases:') + '</span>' +
-                    '<div class="stepper">' +
-                      '<button type="button" class="step-btn" data-action="step-p3" data-key="' + item.key + '" data-delta="-1" aria-label="Decrease">−</button>' +
-                      '<input type="number" min="0" class="step-input" data-input-type="p3" data-key="' + item.key + '" value="' + extra + '" aria-label="' + escapeHtml(item.label) + ' count" />' +
-                      '<button type="button" class="step-btn plus" data-action="step-p3" data-key="' + item.key + '" data-delta="1" aria-label="Increase">+</button>' +
-                    '</div>' +
-                  '</div>' +
-                '</div>';
-            }
-          });
-
-          if (pathway.endoscopy && pathway.endoscopy.enabled) {
-            const cert = Boolean(state.endoscopy.certified);
-            const endoCases = Math.max(0, parseInt(state.endoscopy.cases, 10) || 0);
-            html +=
-              '<div class="card" style="border-color: var(--primary-border); background: var(--primary-soft);">' +
-                '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">' +
-                  '<div>' +
-                    '<div style="font-size:15px; font-weight:800; color:var(--primary);">' + escapeHtml(pathway.endoscopy.title) + '</div>' +
-                    '<div style="font-size:12px; color:var(--text-muted);">' + escapeHtml(pathway.endoscopy.targetNote) + '</div>' +
-                  '</div>' +
-                  '<span class="badge ' + (cert ? 'badge-emerald' : 'badge-amber') + '">' + (cert ? 'JAG Certified' : 'In Progress') + '</span>' +
-                '</div>' +
-                '<div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-top:10px;">' +
-                  '<button type="button" class="check-chip signed-chip ' + (cert ? 'active' : '') + '" data-action="toggle-endo-cert">' +
-                    (cert ? '✓ JAG Accredited / Signed Off' : 'Mark JAG Accredited') +
-                  '</button>' +
-                  '<div class="stepper">' +
-                    '<button type="button" class="step-btn" data-action="step-endo" data-delta="-1" aria-label="Decrease endoscopy">−</button>' +
-                    '<input type="number" min="0" class="step-input" data-input-type="endo" value="' + endoCases + '" aria-label="Endoscopy count" />' +
-                    '<button type="button" class="step-btn plus" data-action="step-endo" data-delta="1" aria-label="Increase endoscopy">+</button>' +
-                  '</div>' +
-                '</div>' +
-              '</div>';
+      function enterApp(user) {
+        cloud.user = user || null;
+        if (user && user.email && !state.profile.name) {
+          const emailPrefix = user.email.split("@")[0].replace(/[._-]+/g, " ").trim();
+          if (emailPrefix) {
+            state.profile.name = emailPrefix.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
           }
         }
-
-        container.innerHTML = html;
-      }
-
-      function renderPBAs() {
-        const filter = state.pbaFilter || "all";
-        const segBtns = document.querySelectorAll('#tab-pbas .seg-btn');
-        segBtns.forEach(function (btn) {
-          btn.classList.toggle("active", btn.getAttribute("data-filter") === filter);
-        });
-
-        const container = document.getElementById("pbas-content");
-        if (!container) return;
-        const pathway = getActivePathway();
-        let html = "";
-
-        if (filter === "all" || filter === "p2") {
-          html += '<div class="section-label">Phase 2 Index PBAs (Indicative 3+ by Different Assessors)</div>';
-          PHASE2_PBAS.forEach(function (item) {
-            html += renderPBACard(item, false);
-          });
+        if (user && user.displayName && !state.profile.name) {
+          state.profile.name = user.displayName;
         }
+        saveLocalOnly();
+        updateSyncIndicator("Syncing...", "saving");
 
-        if (filter === "all" || filter === "p3") {
-          html += '<div class="section-label">Phase 3 Index PBAs (' + escapeHtml(pathway.shortName) + ')</div>';
-          getPhase3PBAItems(pathway).forEach(function (item) {
-            html += renderPBACard(item, true);
-          });
-        }
-
-        container.innerHTML = html;
-      }
-
-      function renderPBACard(item, isP3) {
-        const slots = getPBASlots(item.key);
-        const qualified = countQualifiedPBAs(item);
-        const complete = qualified >= 3;
-        const targetBadgeClass = item.targetLevel === "4" ? (isP3 ? "badge-indigo" : "badge-teal") : "badge-amber";
-
-        let slotsHtml = '<div class="pba-grid">';
-        for (let i = 0; i < 3; i++) {
-          const s = slots[i];
-          const met = isPBASlotQualified(s.level, item.targetLevel);
-          let optsHtml = "";
-          PBA_LEVEL_OPTIONS.forEach(function (opt) {
-            optsHtml += '<option value="' + opt.value + '"' + (s.level === opt.value ? ' selected' : '') + '>' + opt.label + '</option>';
-          });
-          slotsHtml +=
-            '<div class="pba-slot ' + (met ? 'met' : '') + '">' +
-              '<div class="pba-slot-label">Assessor ' + (i + 1) + (met ? ' ✓' : '') + '</div>' +
-              '<select class="mini-select" data-pba-key="' + item.key + '" data-pba-idx="' + i + '" data-pba-field="level" aria-label="Assessor ' + (i + 1) + ' level">' +
-                optsHtml +
-              '</select>' +
-              '<input type="text" maxlength="12" class="mini-input" placeholder="Initials" data-pba-key="' + item.key + '" data-pba-idx="' + i + '" data-pba-field="assessor" value="' + escapeHtml(s.assessor) + '" aria-label="Assessor ' + (i + 1) + ' initials" />' +
-              '<input type="date" class="mini-input" data-pba-key="' + item.key + '" data-pba-idx="' + i + '" data-pba-field="date" value="' + escapeHtml(s.date) + '" aria-label="Assessor ' + (i + 1) + ' date" />' +
-            '</div>';
-        }
-        slotsHtml += '</div>';
-
-        return (
-          '<div class="card">' +
-            '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">' +
-              '<div>' +
-                '<div style="font-size:15px; font-weight:800;">' + escapeHtml(item.label) + '</div>' +
-                '<div style="font-size:12px; color:var(--text-soft);">' + escapeHtml(item.notes) + '</div>' +
-              '</div>' +
-              '<div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">' +
-                '<span class="badge ' + targetBadgeClass + '">Target: Level ' + item.targetLevel + '</span>' +
-                '<span class="badge ' + (complete ? 'badge-emerald' : 'badge-slate') + '">' + qualified + ' / 3 at Target Level</span>' +
-              '</div>' +
-            '</div>' +
-            slotsHtml +
-          '</div>'
-        );
-      }
-
-      function renderCriticalConditions() {
-        const container = document.getElementById("tab-critical");
-        if (!container) return;
-        const m = computeMetrics();
-        const groups = ["General", "Colorectal", "Upper GI"];
-
-        let html =
-          '<div class="card">' +
-            '<div class="card-header">' +
-              '<div>' +
-                '<h2 class="card-title">Appendix 3: Critical Conditions (17)</h2>' +
-                '<p class="card-subtitle">Documented CEX or CBD to <strong>Level 4 (Appropriate for certification)</strong> required by CCT.</p>' +
-              '</div>' +
-              '<span class="badge ' + (m.ccDone === 17 ? 'badge-emerald' : 'badge-teal') + '">' + m.ccDone + ' / 17 Level 4</span>' +
-            '</div>' +
-            '<div style="background:var(--amber-soft); border:1px solid var(--amber-border); border-radius:12px; padding:10px 12px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">' +
-              '<div>' +
-                '<div style="font-size:13.5px; font-weight:800; color:var(--amber);">Special Interest Area CBDs / CEXs</div>' +
-                '<div style="font-size:12px; color:var(--text-muted);">Indicative 10 satisfactory CBDs or CEXs in your special interest area</div>' +
-              '</div>' +
-              '<div class="stepper">' +
-                '<button type="button" class="step-btn" data-action="step-si-wba" data-delta="-1" aria-label="Decrease special interest WBAs">−</button>' +
-                '<input type="number" min="0" class="step-input" data-input-type="si-wba" value="' + state.specialInterestWbas + '" aria-label="Special interest WBAs count" />' +
-                '<button type="button" class="step-btn plus" data-action="step-si-wba" data-delta="1" aria-label="Increase special interest WBAs">+</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>';
-
-        groups.forEach(function (grp) {
-          const items = CRITICAL_CONDITIONS.filter(function (c) { return c.group === grp; });
-          html += '<div class="section-label">' + grp + ' (' + items.length + ')</div>';
-          items.forEach(function (cc) {
-            const rec = getCriticalRecord(cc.id);
-            const isComplete = rec.level4 && (rec.cbd || rec.cex);
-            html +=
-              '<div class="cc-row ' + (isComplete ? 'signed' : '') + '">' +
-                '<div class="cc-top">' +
-                  '<div>' +
-                    '<div style="font-size:14.5px; font-weight:800;">' + escapeHtml(cc.title) + '</div>' +
-                    '<div style="font-size:12px; color:var(--text-muted);">' + escapeHtml(cc.prompt) + '</div>' +
-                  '</div>' +
-                  (isComplete ? '<span class="badge badge-emerald">Level 4 ✓</span>' : '<span class="badge badge-slate">Pending</span>') +
-                '</div>' +
-                '<div class="cc-controls">' +
-                  '<button type="button" class="check-chip ' + (rec.cbd ? 'active' : '') + '" data-action="toggle-cc" data-cc-id="' + cc.id + '" data-cc-field="cbd">' +
-                    (rec.cbd ? '✓ CBD' : 'CBD') +
-                  '</button>' +
-                  '<button type="button" class="check-chip ' + (rec.cex ? 'active' : '') + '" data-action="toggle-cc" data-cc-id="' + cc.id + '" data-cc-field="cex">' +
-                    (rec.cex ? '✓ CEX' : 'CEX') +
-                  '</button>' +
-                  '<button type="button" class="check-chip signed-chip ' + (rec.level4 ? 'active' : '') + '" data-action="toggle-cc" data-cc-id="' + cc.id + '" data-cc-field="level4">' +
-                    (rec.level4 ? '✓ Level 4 Signed Off' : 'Level 4 Signed Off') +
-                  '</button>' +
-                '</div>' +
-              '</div>';
-          });
-        });
-
-        container.innerHTML = html;
-      }
-
-      function renderProfile() {
-        const container = document.getElementById("tab-profile");
-        if (!container) return;
-        const m = computeMetrics();
-        const p = state.profile;
-
-        let cctHtml = '<div class="stack" style="gap:8px;">';
-        CCT_ITEMS.forEach(function (item) {
-          const checked = Boolean(state.cctChecklist[item.id]);
-          let detailText = item.detail;
-          if (item.dynamicCiP2) {
-            detailText = m.pathway.hasEGS
-              ? "Level IV required across all 5 shared CiPs (including unselected emergency general surgical take)."
-              : "*Breast Oncoplastic note (Table 1): Level III permitted for unselected general emergency take if off rota, but Level IV required for Breast & Oncoplastic emergencies.";
-          }
-          cctHtml +=
-            '<div class="cct-item ' + (checked ? 'checked' : '') + '" role="checkbox" aria-checked="' + checked + '" tabindex="0" data-action="toggle-cct" data-cct-id="' + item.id + '">' +
-              '<div class="cct-box">' + (checked ? '✓' : '') + '</div>' +
-              '<div>' +
-                '<div style="font-size:13.5px; font-weight:800; color:var(--text);">' + escapeHtml(item.title) + '</div>' +
-                '<div style="font-size:12px; color:var(--text-muted);">' + escapeHtml(detailText) + '</div>' +
-              '</div>' +
-            '</div>';
-        });
-        cctHtml += '</div>';
-
-        container.innerHTML =
-          // Card 1: Trainee Profile
-          '<div class="card">' +
-            '<div class="card-header">' +
-              '<div>' +
-                '<h2 class="card-title">Trainee Profile</h2>' +
-                '<p class="card-subtitle">Auto-saved and printed on your ARCP &amp; AES Sign-Off Report</p>' +
-              '</div>' +
-              '<span class="badge badge-teal">Auto-Saved</span>' +
-            '</div>' +
-            '<div class="stack">' +
-              '<div class="grid-2 stack-xs">' +
-                '<div class="field-group">' +
-                  '<label class="field-label" for="prof-name">Full Name</label>' +
-                  '<input class="input" id="prof-name" data-profile-field="name" value="' + escapeHtml(p.name) + '" placeholder="e.g. Dr A. Surgeon" />' +
-                '</div>' +
-                '<div class="field-group">' +
-                  '<label class="field-label" for="prof-gmc">GMC Number</label>' +
-                  '<input class="input" id="prof-gmc" data-profile-field="gmc" value="' + escapeHtml(p.gmc) + '" placeholder="e.g. 7654321" />' +
-                '</div>' +
-              '</div>' +
-              '<div class="grid-2 stack-xs">' +
-                '<div class="field-group">' +
-                  '<label class="field-label" for="prof-deanery">Deanery / School of Surgery</label>' +
-                  '<input class="input" id="prof-deanery" data-profile-field="deanery" value="' + escapeHtml(p.deanery) + '" placeholder="e.g. London / KSS" />' +
-                '</div>' +
-                '<div class="field-group">' +
-                  '<label class="field-label" for="prof-hospital">Current Hospital / Trust</label>' +
-                  '<input class="input" id="prof-hospital" data-profile-field="hospital" value="' + escapeHtml(p.hospital) + '" placeholder="e.g. St Thomas Hospital" />' +
-                '</div>' +
-              '</div>' +
-              '<div class="grid-2 stack-xs">' +
-                '<div class="field-group">' +
-                  '<label class="field-label" for="prof-grade">Training Grade</label>' +
-                  '<select class="select" id="prof-grade" data-profile-field="grade">' +
-                    ["ST3", "ST4", "ST5", "ST6", "ST7", "ST8"].map(function (g) {
-                      return '<option value="' + g + '"' + (p.grade === g ? ' selected' : '') + '>' + g + '</option>';
-                    }).join("") +
-                  '</select>' +
-                '</div>' +
-                '<div class="field-group">' +
-                  '<label class="field-label" for="prof-arcp">Next ARCP Date</label>' +
-                  '<input class="input" type="date" id="prof-arcp" data-profile-field="arcpDate" value="' + escapeHtml(p.arcpDate) + '" />' +
-                '</div>' +
-              '</div>' +
-              '<div class="field-group">' +
-                '<label class="field-label" for="prof-aes">Assigned Educational Supervisor (AES) Name</label>' +
-                '<input class="input" id="prof-aes" data-profile-field="aesName" value="' + escapeHtml(p.aesName) + '" placeholder="Mr / Ms Consultant Name" />' +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-
-          // Card 2: Active Subspecialty Pathway
-          '<div class="card">' +
-            '<div class="card-header">' +
-              '<div>' +
-                '<h3 class="card-title">Active Subspecialty Pathway</h3>' +
-                '<p class="card-subtitle">' + escapeHtml(m.pathway.modulesLabel) + '</p>' +
-              '</div>' +
-              '<span class="badge ' + (m.pathway.hasEGS ? 'badge-teal' : 'badge-indigo') + '">' + (m.pathway.hasEGS ? 'EGS' : 'Non-EGS') + '</span>' +
-            '</div>' +
-            '<div style="font-size:14px; font-weight:800; color:var(--text); margin-bottom:10px;">' + escapeHtml(m.pathway.name) + '</div>' +
-            '<button type="button" class="btn btn-soft btn-block" data-action="open-pathway-modal">Switch Official ISCP Pathway (11 Options)</button>' +
-          '</div>' +
-
-          // Card 3: CCT & CiP Readiness Checklist (Section 3.4 & Section 5.4)
-          '<div class="card">' +
-            '<div class="card-header">' +
-              '<div>' +
-                '<h3 class="card-title">CCT &amp; CiP Readiness Checklist</h3>' +
-                '<p class="card-subtitle">ISCP v3 Section 3.4 &amp; Section 5.4 Mandatory ARCP Outcome 6 Items</p>' +
-              '</div>' +
-              '<span class="badge ' + (m.cctDone === m.cctTotal ? 'badge-emerald' : 'badge-teal') + '">' + m.cctDone + ' / ' + m.cctTotal + '</span>' +
-            '</div>' +
-            cctHtml +
-          '</div>' +
-
-          // Card 4: ARCP & AES Sign-Off Report
-          '<div class="card" style="border-color: var(--primary-border);">' +
-            '<div class="card-header">' +
-              '<div>' +
-                '<h3 class="card-title">ARCP &amp; AES Sign-Off Report</h3>' +
-                '<p class="card-subtitle">Generates a formal A4 summary of logbooks, 3-assessor PBAs, Critical Conditions, and CCT checklist.</p>' +
-              '</div>' +
-            '</div>' +
-            '<div class="stack">' +
-              '<button type="button" class="btn btn-primary btn-block" data-action="pdf-share">Share PDF / Sign-Off Summary</button>' +
-              '<div class="grid-2">' +
-                '<button type="button" class="btn btn-secondary" data-action="pdf-print">Print / Save as PDF</button>' +
-                '<button type="button" class="btn btn-soft" data-action="pdf-download">Download PDF</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-
-          // Card 5: Data Backup
-          '<div class="card">' +
-            '<div class="card-header">' +
-              '<div>' +
-                '<h3 class="card-title">Data Backup</h3>' +
-                '<p class="card-subtitle">Export or restore a portable JSON backup of your portfolio.</p>' +
-              '</div>' +
-            '</div>' +
-            '<div class="grid-2">' +
-              '<button type="button" class="btn btn-secondary" data-action="export-json">Export JSON</button>' +
-              '<button type="button" class="btn btn-secondary" data-action="trigger-import-json">Import JSON</button>' +
-            '</div>' +
-          '</div>' +
-
-          // Card 6: Cloud Account & Sync
-          '<div class="card">' +
-            '<div class="card-header">' +
-              '<div>' +
-                '<h3 class="card-title">Cloud Account &amp; Sync</h3>' +
-                '<p class="card-subtitle">Switch between Local Device Mode and Firebase Cloud Sync.</p>' +
-              '</div>' +
-              '<span id="profile-cloud-status" class="badge badge-slate">' + escapeHtml(cloud.syncStatus) + '</span>' +
-            '</div>' +
-            '<div class="stack">' +
-              (cloud.user
-                ? '<div style="font-size:12.5px; color:var(--text-muted);">Signed in as <strong>' + escapeHtml(cloud.user.email || cloud.user.uid) + '</strong></div>' +
-                  '<button type="button" class="btn btn-secondary btn-block" data-action="auth-signout">Sign Out</button>'
-                : '<div style="font-size:12.5px; color:var(--text-muted);">Currently saving locally on this device.</div>' +
-                  '<button type="button" class="btn btn-soft btn-block" data-action="open-auth-screen">Switch to Cloud Sign-In</button>') +
-            '</div>' +
-          '</div>' +
-
-          // Card 7: Danger Zone (UK GDPR)
-          '<div class="card" style="border-color: var(--danger-border);">' +
-            '<div class="card-header">' +
-              '<div>' +
-                '<h3 class="card-title" style="color:var(--danger);">Danger Zone</h3>' +
-                '<p class="card-subtitle">Reset progress or permanently delete your account and stored data.</p>' +
-              '</div>' +
-            '</div>' +
-            '<div class="stack">' +
-              '<button type="button" class="btn btn-danger-soft btn-block" data-action="confirm-reset-progress">Reset Progress Only</button>' +
-              '<button type="button" class="btn btn-danger btn-block" data-action="confirm-delete-account">Delete Account &amp; Data (UK GDPR)</button>' +
-            '</div>' +
-          '</div>';
-      }
-
-      /* =========================================================================
-         7. A4 PRINT / SHARE / DOWNLOAD REPORT
-         ========================================================================= */
-      function buildPrintReportHTML() {
-        const m = computeMetrics();
-        const p = state.profile;
-        const today = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-
-        const p2LogRows = PHASE2_LOGBOOK.map(function (item) {
-          const c = getPhase2Count(item.key);
-          return "<tr><td>" + escapeHtml(item.label) + "</td><td>" + c + "</td><td>" + item.target + "</td><td>" + (c >= item.target ? "Target Met" : "In Progress") + "</td></tr>";
-        }).join("");
-
-        const p3LogRows = getPhase3LogbookItems(m.pathway).map(function (item) {
-          const eff = getPhase3EffectiveCount(item);
-          const extra = getPhase3ExtraCount(item.key);
-          const p2c = item.sharedWithP2 ? getPhase2Count(item.key) : 0;
-          const breakdown = item.sharedWithP2 ? eff + " (" + p2c + " P2 + " + extra + " P3)" : String(eff);
-          const targ = item.competencyOnly ? "** (Competency)" : String(item.target);
-          const status = item.competencyOnly ? "Competency-based" : (eff >= item.target ? "Target Met" : "In Progress");
-          return "<tr><td>" + escapeHtml(item.label) + "</td><td>" + breakdown + "</td><td>" + targ + "</td><td>" + status + "</td></tr>";
-        }).join("");
-
-        const endoRow = (m.pathway.endoscopy && m.pathway.endoscopy.enabled)
-          ? "<tr><td>" + escapeHtml(m.pathway.endoscopy.title) + "</td><td>" + (parseInt(state.endoscopy.cases, 10) || 0) + " cases</td><td>JAG Accreditation</td><td>" + (state.endoscopy.certified ? "JAG Accredited" : "Pending") + "</td></tr>"
-          : "";
-
-        function formatPBARow(item, phaseTag) {
-          const slots = getPBASlots(item.key);
-          const qual = countQualifiedPBAs(item);
-          const slotTexts = slots.map(function (s, idx) {
-            return "A" + (idx + 1) + ": " + (s.level || "—") + (s.assessor ? " (" + escapeHtml(s.assessor) + ")" : "");
-          }).join(" | ");
-          return "<tr><td>" + phaseTag + "</td><td>" + escapeHtml(item.label) + "</td><td>Level " + item.targetLevel + "</td><td>" + slotTexts + "</td><td>" + qual + "/3</td></tr>";
-        }
-
-        const p2PbaRows = PHASE2_PBAS.map(function (item) { return formatPBARow(item, "Phase 2"); }).join("");
-        const p3PbaRows = getPhase3PBAItems(m.pathway).map(function (item) { return formatPBARow(item, "Phase 3"); }).join("");
-
-        const ccRows = CRITICAL_CONDITIONS.map(function (cc) {
-          const rec = getCriticalRecord(cc.id);
-          const tool = [rec.cbd ? "CBD" : "", rec.cex ? "CEX" : ""].filter(Boolean).join(" + ") || "—";
-          return "<tr><td>" + cc.group + "</td><td>" + escapeHtml(cc.title) + "</td><td>" + tool + "</td><td>" + (rec.level4 ? "Level 4 Signed Off" : "Pending") + "</td></tr>";
-        }).join("");
-
-        const cctRows = CCT_ITEMS.map(function (item) {
-          return "<tr><td>" + escapeHtml(item.title) + "</td><td>" + (state.cctChecklist[item.id] ? "Completed" : "Pending") + "</td></tr>";
-        }).join("");
-
-        return (
-          '<div style="font-family: Arial, Helvetica, sans-serif; color:#0f172a;">' +
-            '<div style="border-bottom:3px solid #0f766e; padding-bottom:10px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:flex-end;">' +
-              '<div>' +
-                '<div style="font-size:10pt; font-weight:700; color:#0f766e;">ISCP GENERAL SURGERY CURRICULUM (VERSION 3 / OCTOBER 2026)</div>' +
-                '<h1 style="font-size:16pt; margin:4px 0 0;">ARCP &amp; AES Training Portfolio Summary</h1>' +
-              '</div>' +
-              '<div style="font-size:9.5pt; color:#475569;">Generated: ' + today + '</div>' +
-            '</div>' +
-
-            '<table class="print-table">' +
-              '<tr><th>Trainee Name</th><td>' + escapeHtml(p.name || "Not entered") + '</td><th>GMC No.</th><td>' + escapeHtml(p.gmc || "Not entered") + '</td></tr>' +
-              '<tr><th>Training Grade</th><td>' + escapeHtml(p.grade || "ST3") + '</td><th>Hospital / Trust</th><td>' + escapeHtml(p.hospital || "Not entered") + '</td></tr>' +
-              '<tr><th>Deanery / School</th><td>' + escapeHtml(p.deanery || "Not entered") + '</td><th>Next ARCP Date</th><td>' + escapeHtml(p.arcpDate || "Not entered") + '</td></tr>' +
-              '<tr><th>Phase 3 Pathway</th><td colspan="3"><strong>' + escapeHtml(m.pathway.name) + '</strong></td></tr>' +
-              '<tr><th>AES Name</th><td colspan="3">' + escapeHtml(p.aesName || "Not entered") + '</td></tr>' +
-            '</table>' +
-
-            '<div class="print-section-title">1. Executive Summary</div>' +
-            '<table class="print-table">' +
-              '<tr><th>Phase 2 Logbook</th><th>Phase 3 Logbook</th><th>Index PBAs</th><th>Critical Conditions</th><th>Special Interest WBAs</th><th>CCT Checklist</th></tr>' +
-              '<tr><td>' + m.p2Done + '/' + m.p2Total + ' (' + m.p2Pct + '%)</td><td>' + m.p3Done + '/' + m.p3Total + ' (' + m.p3Pct + '%)</td><td>' + m.allPbaDone + '/' + m.allPbaTotal + '</td><td>' + m.ccDone + '/17</td><td>' + state.specialInterestWbas + '/10</td><td>' + m.cctDone + '/8</td></tr>' +
-            '</table>' +
-
-            '<div class="print-section-title">2. Operative Logbook (Appendix 4 Indicative Numbers)</div>' +
-            '<table class="print-table">' +
-              '<thead><tr><th>Phase 2 Core Procedure</th><th>Logged</th><th>Target</th><th>Status</th></tr></thead>' +
-              '<tbody>' + p2LogRows + '</tbody>' +
-            '</table>' +
-            '<table class="print-table">' +
-              '<thead><tr><th>Phase 3 Procedure (' + escapeHtml(m.pathway.shortName) + ')</th><th>Cumulative / Logged</th><th>Target</th><th>Status</th></tr></thead>' +
-              '<tbody>' + p3LogRows + endoRow + '</tbody>' +
-            '</table>' +
-
-            '<div class="print-section-title">3. Index Procedures Operative Competency (3 Independent Assessors)</div>' +
-            '<table class="print-table">' +
-              '<thead><tr><th>Phase</th><th>Index Procedure</th><th>Target</th><th>Assessor Levels</th><th>Qualified</th></tr></thead>' +
-              '<tbody>' + p2PbaRows + p3PbaRows + '</tbody>' +
-            '</table>' +
-
-            '<div class="print-section-title">4. Appendix 3: General Surgery Critical Conditions (17 Non-Vascular)</div>' +
-            '<table class="print-table">' +
-              '<thead><tr><th>Domain</th><th>Critical Condition</th><th>Assessment</th><th>Status</th></tr></thead>' +
-              '<tbody>' + ccRows + '</tbody>' +
-            '</table>' +
-
-            '<div class="print-section-title">5. Section 3.4 &amp; Section 5.4 CCT Readiness Checklist</div>' +
-            '<table class="print-table">' +
-              '<thead><tr><th>Certification Requirement</th><th>Status</th></tr></thead>' +
-              '<tbody>' + cctRows + '</tbody>' +
-            '</table>' +
-
-            '<table class="print-table" style="margin-top:18px;">' +
-              '<tr><th style="width:50%;">Trainee Signature &amp; Date</th><th style="width:50%;">Assigned Educational Supervisor (AES) Signature &amp; Date</th></tr>' +
-              '<tr><td style="height:44px;"></td><td style="height:44px;"></td></tr>' +
-            '</table>' +
-          '</div>'
-        );
-      }
-
-      function triggerPrintReport() {
-        const container = document.getElementById("print-report-container");
-        if (!container) return;
-        container.innerHTML = buildPrintReportHTML();
-        try {
-          window.print();
-        } catch (err) {
-          showToast("Print dialog unavailable in this preview.");
+        if (!state.hasChosenPathway) {
+          showView("pathway");
+        } else {
+          showView("app");
         }
       }
 
@@ -2879,13 +2231,63 @@
       /* =========================================================================
          10. NON-BLOCKING ASYNC FIREBASE AUTH & LOOP-FREE FIRESTORE SYNC
          ========================================================================= */
-      function handleCloudAuth(mode) {
+      function setAuthButtonsLoading(isLoading, activeMode) {
+        const signinBtn = document.getElementById("auth-signin-btn");
+        const signupBtn = document.getElementById("auth-signup-btn");
+        const googleBtn = document.getElementById("auth-google-btn");
+        if (signinBtn) {
+          signinBtn.disabled = isLoading;
+          signinBtn.textContent = (isLoading && activeMode === "signin") ? "Signing In..." : "Sign In";
+        }
+        if (signupBtn) {
+          signupBtn.disabled = isLoading;
+          signupBtn.textContent = (isLoading && activeMode === "signup") ? "Creating..." : "Create Account";
+        }
+        if (googleBtn) {
+          googleBtn.disabled = isLoading;
+          if (isLoading && activeMode === "google") {
+            googleBtn.textContent = "Connecting to Google...";
+          } else {
+            googleBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg> Sign in with Google';
+          }
+        }
+      }
+
+      function formatFirebaseAuthError(err) {
+        const code = err && err.code ? err.code : "";
+        if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+          return "Incorrect email or password. Double-check your password or use 'Create Account' if you haven't registered yet.";
+        }
+        if (code === "auth/email-already-in-use") {
+          return "An account already exists with this email. Tap 'Sign In' instead.";
+        }
+        if (code === "auth/weak-password") {
+          return "Password must be at least 6 characters long.";
+        }
+        if (code === "auth/invalid-email") {
+          return "Please enter a valid email address.";
+        }
+        if (code === "auth/popup-blocked") {
+          return "Your browser blocked the Google sign-in popup. Allow popups for this site or sign in with Email/Password.";
+        }
+        if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+          return "Google sign-in popup was closed before completing. Please try again.";
+        }
+        if (code === "auth/unauthorized-domain") {
+          return "This domain is not authorized in Firebase Authentication → Settings → Authorized domains.";
+        }
+        if (code === "auth/account-exists-with-different-credential") {
+          return "This email is already registered with a password. Please use 'Sign In' with your email and password.";
+        }
+        return (err && err.message) ? err.message : "Authentication failed. Please try again or use Local Mode.";
+      }
+
+      async function handleCloudAuth(mode) {
         if (!cloud.enabled || !cloud.api) {
           setAuthInlineNotice(
-            "Cloud Sync requires pasting your free Firebase Web App config into USER_FIREBASE_CONFIG in index.html when self-hosting. Tap 'Continue Offline (Local Mode)' above to use the app immediately on this device.",
+            "Cloud Sync is still initializing or unavailable. Tap 'Continue Offline (Local Mode)' above to start immediately.",
             true
           );
-          showToast("Firebase not configured — tap Continue Offline (Local Mode).");
           return;
         }
 
@@ -2899,12 +2301,20 @@
           return;
         }
 
+        setAuthButtonsLoading(true, mode);
         updateSyncIndicator("Connecting...", "saving");
-        cloud.api.authenticate(mode, email, pass).catch(function (err) {
+        try {
+          const signedInUser = await cloud.api.authenticate(mode, email, pass);
+          if (signedInUser) {
+            enterApp(signedInUser);
+            cloud.api.startCloudSync(signedInUser);
+          }
+        } catch (err) {
           updateSyncIndicator("Local Mode", "neutral");
-          const msg = err && err.message ? err.message : "Cloud sign-in unavailable. You can use Local Mode instead.";
-          setAuthInlineNotice(msg, true);
-        });
+          setAuthInlineNotice(formatFirebaseAuthError(err), true);
+        } finally {
+          setAuthButtonsLoading(false, mode);
+        }
       }
 
       async function initNonBlockingFirebase() {
@@ -2926,30 +2336,110 @@
           const auth = authMod.getAuth(fbApp);
           const db = fsMod.getFirestore(fbApp);
 
+          try {
+            await authMod.setPersistence(auth, authMod.browserLocalPersistence);
+          } catch (persistErr) {
+            // Fallback to default memory/session persistence if browser restricts storage
+          }
+
           function userDocRef(uid) {
             return fsMod.doc(db, "users", uid, "iscp_v3_tracker", "portfolio");
+          }
+
+          function startCloudSync(user) {
+            if (!user) return;
+            if (cloud.unsubscribe) {
+              cloud.unsubscribe();
+              cloud.unsubscribe = null;
+            }
+
+            try {
+              updateSyncIndicator("Syncing...", "saving");
+              cloud.unsubscribe = fsMod.onSnapshot(
+                userDocRef(user.uid),
+                function (snap) {
+                  if (snap.metadata && snap.metadata.hasPendingWrites) {
+                    return;
+                  }
+
+                  if (snap.exists()) {
+                    const normalizedRemote = normalizeState(snap.data());
+                    const incomingHash = computeStateHash(normalizedRemote);
+
+                    if (incomingHash === cloud.lastSyncedHash && incomingHash === computeStateHash(state)) {
+                      updateSyncIndicator("Cloud Synced", "synced");
+                      return;
+                    }
+
+                    cloud.isApplyingRemote = true;
+                    try {
+                      const currentTab = state.activeTab;
+                      const currentLogFilter = state.logFilter;
+                      const currentPbaFilter = state.pbaFilter;
+
+                      state = normalizedRemote;
+                      state.activeTab = currentTab;
+                      state.logFilter = currentLogFilter;
+                      state.pbaFilter = currentPbaFilter;
+                      cloud.lastSyncedHash = incomingHash;
+
+                      saveLocalOnly();
+                      updateSyncIndicator("Cloud Synced", "synced");
+
+                      if (!state.hasChosenPathway) {
+                        showView("pathway");
+                      } else {
+                        const appEl = document.getElementById("app-shell");
+                        if (appEl && appEl.classList.contains("hidden")) {
+                          showView("app");
+                        } else {
+                          const headerLabel = document.getElementById("header-pathway-label");
+                          if (headerLabel) headerLabel.textContent = getActivePathway().name;
+                          renderActiveTab();
+                        }
+                      }
+                    } finally {
+                      cloud.isApplyingRemote = false;
+                    }
+                  } else {
+                    const initialPayload = Object.assign({}, state);
+                    cloud.lastSyncedHash = computeStateHash(initialPayload);
+                    fsMod.setDoc(userDocRef(user.uid), initialPayload, { merge: true }).then(function () {
+                      updateSyncIndicator("Cloud Synced", "synced");
+                    }).catch(function (writeErr) {
+                      const code = writeErr && writeErr.code ? writeErr.code : "";
+                      updateSyncIndicator(code === "permission-denied" ? "Check Firestore Rules" : "Firestore Offline", "neutral");
+                    });
+                  }
+                },
+                function (snapErr) {
+                  const code = snapErr && snapErr.code ? snapErr.code : "";
+                  updateSyncIndicator(code === "permission-denied" ? "Check Firestore Rules" : "Firestore Offline", "neutral");
+                }
+              );
+            } catch (syncSetupErr) {
+              updateSyncIndicator("Firestore Offline", "neutral");
+            }
           }
 
           cloud.enabled = true;
           cloud.api = {
             authenticate: async function (mode, email, pass) {
               if (mode === "signin") {
-                await authMod.signInWithEmailAndPassword(auth, email, pass);
+                const cred = await authMod.signInWithEmailAndPassword(auth, email, pass);
+                return cred.user;
               } else if (mode === "signup") {
-                await authMod.createUserWithEmailAndPassword(auth, email, pass);
+                const cred = await authMod.createUserWithEmailAndPassword(auth, email, pass);
+                return cred.user;
               } else if (mode === "google") {
                 const provider = new authMod.GoogleAuthProvider();
-                try {
-                  await authMod.signInWithPopup(auth, provider);
-                } catch (popupErr) {
-                  if (popupErr && (popupErr.code === "auth/popup-blocked" || popupErr.code === "auth/operation-not-supported-in-this-environment")) {
-                    await authMod.signInWithRedirect(auth, provider);
-                  } else {
-                    throw popupErr;
-                  }
-                }
+                provider.setCustomParameters({ prompt: "select_account" });
+                const cred = await authMod.signInWithPopup(auth, provider);
+                return cred.user;
               }
+              return null;
             },
+            startCloudSync: startCloudSync,
             saveToFirestore: async function (dataObj) {
               if (!auth.currentUser) return;
               await fsMod.setDoc(userDocRef(auth.currentUser.uid), dataObj, { merge: true });
@@ -2963,6 +2453,7 @@
                 cloud.unsubscribe();
                 cloud.unsubscribe = null;
               }
+              cloud.user = null;
               cloud.lastSyncedHash = "";
               await authMod.signOut(auth);
             },
@@ -2990,75 +2481,14 @@
           }
 
           authMod.onAuthStateChanged(auth, function (user) {
-            cloud.user = user || null;
             if (!user) {
+              cloud.user = null;
               cloud.lastSyncedHash = "";
               updateSyncIndicator("Local Mode", "neutral");
               return;
             }
-            updateSyncIndicator("Cloud Synced", "synced");
-            if (cloud.unsubscribe) cloud.unsubscribe();
-
-            cloud.unsubscribe = fsMod.onSnapshot(
-              userDocRef(user.uid),
-              function (snap) {
-                if (snap.metadata && snap.metadata.hasPendingWrites) {
-                  return;
-                }
-
-                if (snap.exists()) {
-                  const normalizedRemote = normalizeState(snap.data());
-                  const incomingHash = computeStateHash(normalizedRemote);
-
-                  if (incomingHash === cloud.lastSyncedHash && incomingHash === computeStateHash(state)) {
-                    updateSyncIndicator("Cloud Synced", "synced");
-                    return;
-                  }
-
-                  cloud.isApplyingRemote = true;
-                  try {
-                    const currentTab = state.activeTab;
-                    const currentLogFilter = state.logFilter;
-                    const currentPbaFilter = state.pbaFilter;
-
-                    state = normalizedRemote;
-                    state.activeTab = currentTab;
-                    state.logFilter = currentLogFilter;
-                    state.pbaFilter = currentPbaFilter;
-                    cloud.lastSyncedHash = incomingHash;
-
-                    saveLocalOnly();
-                    updateSyncIndicator("Cloud Synced", "synced");
-
-                    if (!state.hasChosenPathway) {
-                      showView("pathway");
-                    } else {
-                      const appEl = document.getElementById("app-shell");
-                      if (appEl && appEl.classList.contains("hidden")) {
-                        showView("app");
-                      } else {
-                        const headerLabel = document.getElementById("header-pathway-label");
-                        if (headerLabel) headerLabel.textContent = getActivePathway().name;
-                        renderActiveTab();
-                      }
-                    }
-                  } finally {
-                    cloud.isApplyingRemote = false;
-                  }
-                } else {
-                  const initialPayload = Object.assign({}, state);
-                  cloud.lastSyncedHash = computeStateHash(initialPayload);
-                  fsMod.setDoc(userDocRef(user.uid), initialPayload, { merge: true }).then(function () {
-                    updateSyncIndicator("Cloud Synced", "synced");
-                  }).catch(function () {
-                    updateSyncIndicator("Local Mode", "neutral");
-                  });
-                }
-              },
-              function () {
-                updateSyncIndicator("Local Mode", "neutral");
-              }
-            );
+            enterApp(user);
+            startCloudSync(user);
           });
         } catch (err) {
           updateSyncIndicator("Local Mode", "neutral");
